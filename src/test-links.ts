@@ -71,6 +71,15 @@ const cases: [text: string, shouldBlock: boolean][] = [
   ["傳暗號 666 給我 https://qqq.top/a1", true],
   ["有興趣私訊 https://abc-stock.shop/x", true],
   ["添加後請傳暗號（666）", false], // 沒有連結，QR 守衛不判斷文字內容
+  // 垃圾廣告詞 + 不認識的連結
+  ["頂 級 1:1 複 刻 產 品 dada.web1337.net/ck3/", true],
+  ["高仿名錶包包 https://abc-shop.top/", true],
+  ["線上娛樂城 首儲送 https://win888.vip/a", true],
+  ["在家刷單日結 https://job-easy.cc/x", true],
+  ["名牌包複刻好多 https://www.ettoday.net/news/123", false], // 新聞大站
+  ["多空博弈很激烈 https://myblog.tw/post/1", false],
+  ["超AI 概念股整理 https://myblog.tw/post/2", false],
+  ["複刻版球鞋好醜", false], // 沒有連結
 ];
 
 /** 守衛學到的導流網域（guard-state.json 的 learnedDomains） */
@@ -132,6 +141,10 @@ const mockTable: Record<string, { status: number; location?: string; rejectHead?
   "https://fake.bz/cloak": { status: 200, body: `<html><head><title>opening &hellip;</title></head><body><script>${OBFUSCATED}</script><div id="code">opening &hellip;</div></body></html>` },
   "https://fake.bz/cloak-cut": { status: 200, body: `<html><head><title>opening</title></head><body><script>${OBFUSCATED.repeat(20)}` }, // 超過讀取上限、script 沒收尾
   "https://fake.bz/article": { status: 200, body: `<html><head><title>心得</title></head><body><script>${OBFUSCATED}</script><article>${"台積電今天走勢很強，".repeat(40)}</article></body></html>` },
+  "https://free.bz/ck3/": {
+    status: 200,
+    body: `<html><body><script type="text/javascript" src="/aes.js" ></script><script>var a=toNumbers("f655"),b=toNumbers("9834"),c=toNumbers("e54c");document.cookie="__test="+toHex(slowAES.decrypt(c,2,a,b))+"; path=/"; location.href="https://free.bz/ck3/?i=1";</script></body></html>`,
+  },
   "https://fake.bz/spa": { status: 200, body: `<html><head><title>App</title></head><body><div id="root"></div><script>${"var a=1;".repeat(1000)}</script></body></html>` },
 };
 let fetchedUrls: string[] = [];
@@ -230,6 +243,13 @@ const redirectChecks: [name: string, fn: () => Promise<boolean>][] = [
   [
     "有混淆程式但頁面有正常文章 → 不處理",
     async () => (await resolveBlockedRedirect(["https://fake.bz/article"], { fetcher: mockFetch, lookup: publicLookup, useCache: false })) === null,
+  ],
+  [
+    "免費架站空間防機器人頁（slowAES + __test）→ 處理",
+    async () => {
+      const v = await resolveBlockedRedirect(["https://free.bz/ck3/"], { fetcher: mockFetch, lookup: publicLookup, useCache: false });
+      return Boolean(v?.block && v.reason.includes("免費架站空間") && v.learnHost === "free.bz");
+    },
   ],
   [
     "一般單頁應用（大段程式、沒混淆特徵）→ 不處理",

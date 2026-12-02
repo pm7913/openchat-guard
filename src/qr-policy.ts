@@ -143,6 +143,18 @@ export function extractLinks(text: string): string[] {
  */
 const ASK_ADD_LINE = /加(入)?(line|好友)|addline|line好友|添加|暗號|暗号|私訊/;
 
+/**
+ * 跟股票社群無關的垃圾廣告詞：仿冒精品、博弈、刷單兼職。搭配不認識的連結就處理。
+ * 單獨出現（沒有連結）不算，免得聊天提到這些詞被誤傷。
+ */
+const SPAM_AD: [RegExp, string][] = [
+  // 不放「超A」（會撞到「超AI」）、「原單」（下單用語）
+  [/複刻|复刻|高仿|精仿|a貨|a货|頂級仿|顶级仿/, "仿冒精品廣告"],
+  // 不放「博弈」（「多空博弈」是股市常用語）
+  [/娛樂城|娱乐城|百家樂|百家乐|老虎機|老虎机|真人荷官/, "博弈廣告"],
+  [/刷單|刷单|打字員|打字员|點讚賺|点赞赚|日結|日结/, "刷單兼職廣告"],
+];
+
 /** 不在已知大站、也不是 LINE 新聞的連結 */
 function isUnknownSite(link: string): boolean {
   if (isLineNews(link)) return false;
@@ -151,7 +163,10 @@ function isUnknownSite(link: string): boolean {
   return !KNOWN_SITES.some((d) => isUnder(host, d));
 }
 
-/** 文字訊息裡有沒有導流連結。只看已知的導流連結，或「要求加 LINE + 不認識的連結」；一般網站（例如新聞）不處理。 */
+/**
+ * 文字訊息裡有沒有導流連結。只看已知的導流連結，或「要求加 LINE／垃圾廣告詞 + 不認識的連結」；
+ * 一般網站（例如新聞）不處理。
+ */
 export function judgeText(text: string, opts: Pick<PolicyOptions, "extraDomains" | "learnedDomains"> = {}): QrVerdict {
   const links = extractLinks(text);
   if (links.length === 0) return { block: false, reason: "沒有連結" };
@@ -159,10 +174,12 @@ export function judgeText(text: string, opts: Pick<PolicyOptions, "extraDomains"
   if (verdict.block) return verdict;
   const unknown = links.find(isUnknownSite);
   if (unknown) {
-    const rest = normalizeForLinks(text).replace(LINK, " ");
-    if (ASK_ADD_LINE.test(compactText(normalizeText(rest)))) {
+    const rest = compactText(normalizeText(normalizeForLinks(text).replace(LINK, " ")));
+    if (ASK_ADD_LINE.test(rest)) {
       return { block: true, reason: "文字要求加 LINE／私訊並附上不明連結", text: unknown, learnable: true };
     }
+    const ad = SPAM_AD.find(([re]) => re.test(rest));
+    if (ad) return { block: true, reason: `${ad[1]}並附上不明連結`, text: unknown, learnable: true };
   }
   return { block: false, reason: "連結不是已知的導流連結", text: links[0] };
 }

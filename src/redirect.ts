@@ -150,6 +150,7 @@ function decodeEntities(s: string): string {
  *   - 標題／og:title 自稱 LINE 加好友頁
  *   - <meta refresh> 或寫死的 location = "..." 指向導流連結
  *   - 加密跳轉頁：頁面沒什麼文字、全是混淆程式（標題被換成「opening …」也抓得到）
+ *   - 免費架站空間的防機器人頁（slowAES + __test cookie）
  * 不執行 JavaScript。讀不到就當沒事（回傳 null）。
  */
 async function inspectLanding(
@@ -208,7 +209,16 @@ async function inspectLanding(
   }
 
   if (isObfuscatedCloak(html)) return { reason: "網頁是加密跳轉頁（真正的連結藏在混淆程式裡）" };
+  if (isFreeHostChallenge(html)) return { reason: "網頁架在免費架站空間（防機器人驗證頁，常用來架詐騙網站）" };
   return null;
+}
+
+/**
+ * InfinityFree、Byet 這類免費架站空間的防機器人頁：用 slowAES 算出 __test cookie 再跳回原網址。
+ * 任何人都能馬上開一個站，網域又多又換得快（例如 web1337.net 的子網域），跟免費網域一樣常拿來架詐騙網站。
+ */
+function isFreeHostChallenge(html: string): boolean {
+  return /slowAES\s*\.\s*decrypt/.test(html) && /__test\s*=/.test(html);
 }
 
 /**
