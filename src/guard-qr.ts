@@ -1,7 +1,8 @@
 /**
  * QR 守衛：看圖片裡的 QR Code 和文字訊息裡的連結。出現 LINE 加好友／加群、Telegram、
  * WhatsApp、微信、短網址等導流連結，就刪除訊息（含同一人前後一起傳的圖）並封鎖或移出發文者。
- * 純本機判斷，不呼叫 AI。文字只看連結，不判斷內容（blockTextLinks 為 false 時不看文字）。
+ * 純本機判斷，不呼叫 AI。文字主要看連結；不附連結的只抓「還沒進群的請儘快申請加入」這類
+ * 引導加入其他群的話術（blockTextLinks 為 false 時不看文字）。
  *
  *   npm run guard
  *

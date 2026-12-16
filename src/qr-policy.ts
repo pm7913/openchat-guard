@@ -155,6 +155,32 @@ const SPAM_AD: [RegExp, string][] = [
   [/刷單|刷单|打字員|打字员|點讚賺|点赞赚|日結|日结/, "刷單兼職廣告"],
 ];
 
+/**
+ * 不附連結、純文字引導成員去加入「另一個群」：例如「還沒進群的成員請儘快申請加入哦」。
+ * 人已經在這個社群裡，「還沒進群」「申請加入」講的一定是別的群，通常是在幫前後貼的 QR Code
+ * 或私訊的邀請連結催人。單一詞太常見（「盡快加入討論」「我還沒進群」），所以要兩類同時出現：
+ *   - 指向別的群：還沒進群／尚未加入／新群／主群／VIP 群…
+ *   - 催促加入：儘快加入／趕快進群／申請加入…
+ * 或「儘快申請加入」這種催促 + 申請連在一起的寫法（正常聊天幾乎不會這樣講）。
+ * 管理員發的公告不受影響（守衛本來就不處理管理員）。
+ */
+const NOT_JOINED = /(還沒|还没|尚未|沒有|没有|還未|还未)(進|进|入|加|加入|申請|申请)(新)?(群|社群|群組|群组)|(還沒|还没|尚未)(進|进|加)來/;
+const OTHER_GROUP = /新群|主群|分群|二群|備用群|备用群|vip群|會員群|会员群|核心群|內部群|内部群|學員群|学员群/;
+const URGE_JOIN =
+  /(儘快|盡快|尽快|趕快|赶快|趕緊|赶紧|抓緊|抓紧|速速|立即|立刻|馬上|马上)(申請|申请)?(加入|進群|进群|入群|進來|进来|加群)/;
+const APPLY_JOIN = /(申請|申请)(加入|進群|进群|入群)/;
+const URGE_APPLY = /(儘快|盡快|尽快|趕快|赶快|趕緊|赶紧|抓緊|抓紧|速速|立即|立刻|馬上|马上)(申請|申请)(加入|進群|进群|入群)/;
+
+/** 純文字引導加入別的群，命中就回傳命中的片段 */
+function judgeJoinOtherGroup(compact: string): string | null {
+  const urge = compact.match(URGE_APPLY);
+  if (urge) return urge[0];
+  const target = compact.match(NOT_JOINED) ?? compact.match(OTHER_GROUP);
+  const ask = compact.match(URGE_JOIN) ?? compact.match(APPLY_JOIN);
+  if (target && ask) return `${target[0]}…${ask[0]}`;
+  return null;
+}
+
 /** 不在已知大站、也不是 LINE 新聞的連結 */
 function isUnknownSite(link: string): boolean {
   if (isLineNews(link)) return false;
@@ -169,7 +195,11 @@ function isUnknownSite(link: string): boolean {
  */
 export function judgeText(text: string, opts: Pick<PolicyOptions, "extraDomains" | "learnedDomains"> = {}): QrVerdict {
   const links = extractLinks(text);
-  if (links.length === 0) return { block: false, reason: "沒有連結" };
+  if (links.length === 0) {
+    const hit = judgeJoinOtherGroup(compactText(normalizeText(normalizeForLinks(text))));
+    if (hit) return { block: true, reason: "文字引導加入其他群", text: hit };
+    return { block: false, reason: "沒有連結" };
+  }
   const verdict = judgeQr(links, { extraDomains: opts.extraDomains, learnedDomains: opts.learnedDomains });
   if (verdict.block) return verdict;
   const unknown = links.find(isUnknownSite);
@@ -181,5 +211,7 @@ export function judgeText(text: string, opts: Pick<PolicyOptions, "extraDomains"
     const ad = SPAM_AD.find(([re]) => re.test(rest));
     if (ad) return { block: true, reason: `${ad[1]}並附上不明連結`, text: unknown, learnable: true };
   }
+  const hit = judgeJoinOtherGroup(compactText(normalizeText(normalizeForLinks(text).replace(LINK, " "))));
+  if (hit) return { block: true, reason: "文字引導加入其他群", text: hit };
   return { block: false, reason: "連結不是已知的導流連結", text: links[0] };
 }

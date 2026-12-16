@@ -49,6 +49,18 @@ const cases: [text: string, shouldBlock: boolean][] = [
   ["https://www.youtube.com/watch?v=abc123", false],
   ["加 L I N E：@abc8899 領取今日明牌", false], // 沒有連結，QR 守衛不判斷文字內容
   ["我的 email 是 someone@example.com", false],
+  // 純文字引導加入其他群（不附連結）
+  ["還沒進群的成員請儘快申請加入哦😃😃", true],
+  ["還 沒 進 群 的 成 員 請 儘 快 申 請 加 入", true],
+  ["请尽快申请加入", true],
+  ["還沒加入新群的趕快進來", true],
+  ["VIP群名額不多，要的盡快加入", true],
+  ["尚未進群的朋友請申請加入", true],
+  ["還沒進群的 https://example-group.com 趕快加入", true],
+  ["大家盡快加入討論吧", false],
+  ["我還沒進群耶，新群是什麼？", false],
+  ["申請加入要等管理員審核嗎", false],
+  ["主力今天盡快出貨了", false],
   ["今天 3.5% 的漲幅不錯", false],
   ["股價 2330.TW 收在 1050", false],
   ["https://notscam-shop.com/", false], // 名字很像，但不是自訂網域或它的子網域
