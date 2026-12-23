@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import fs from "node:fs";
 import path from "node:path";
-import { DATA_DIR } from "./config.js";
+import { appendLog, DATA_DIR } from "./config.js";
 
 export interface Verdict {
   verdict: "scam" | "suspicious" | "ok";
@@ -41,7 +41,7 @@ const VERDICT_SCHEMA = {
 const BASE_PROMPT = `你是台灣 LINE 社群（OpenChat）的反詐騙審核員。你的工作是判斷「一則成員訊息」是不是詐騙集團的廣告或導流，結果會決定是否刪除訊息、把人移出社群。
 
 ## 要抓的東西
-詐騙廣告的核心目的只有一個：**把成員引到社群外私下接觸**（加 LINE、加群、掃 QR、點連結、私訊），再用賺錢當誘餌。常見類型：
+詐騙廣告的核心目的只有一個：**把成員引到社群外私下接觸**（加 LINE、加群、掃 QR、點連結、私訊），通常用賺錢當誘餌。常見類型：
 - 投資詐騙：飆股、老師帶單、內線、保證獲利、免費進 VIP 群、助理會聯繫你
 - 虛擬貨幣、外匯、博弈、娛樂城
 - 打工詐騙：在家兼職、打字員、按讚賺錢、刷單
@@ -59,7 +59,7 @@ const BASE_PROMPT = `你是台灣 LINE 社群（OpenChat）的反詐騙審核員
 - 管理員已排除，不會送來給你
 - 成員分享公開新聞連結、政府網站、常見影音平台內容
 - 有人「提醒大家小心詐騙」或轉述詐騙手法
-判斷重點是**意圖**：是否在引導別人離開社群、私下接觸，並以獲利、免費、內線等誘因吸引。
+判斷重點是**意圖**：是否在引導別人離開社群、私下接觸或加入別的群。獲利、免費、內線等誘因會讓嫌疑更明確，但假冒管理員或催人加入別的群，沒有誘因也算。
 
 ## 輸出
 - verdict：scam（明確是詐騙或導流）、suspicious（有疑慮但不確定，交給人工）、ok（正常）
@@ -134,6 +134,7 @@ export class ScamClassifier {
         system: [{ type: "text", text: this.system, cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content }],
       });
+      appendLog("ai-usage.jsonl", { time: new Date().toISOString(), model: response.model, usage: response.usage });
 
       if (response.stop_reason === "refusal") {
         return { verdict: "suspicious", confidence: 0.5, tactic: "AI 未判斷", reason: "AI 拒絕判斷這則內容，請人工確認" };
