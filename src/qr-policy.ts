@@ -171,6 +171,17 @@ const URGE_JOIN =
 const APPLY_JOIN = /(申請|申请)(加入|進群|进群|入群)/;
 const URGE_APPLY = /(儘快|盡快|尽快|趕快|赶快|趕緊|赶紧|抓緊|抓紧|速速|立即|立刻|馬上|马上)(申請|申请)(加入|進群|进群|入群)/;
 
+/**
+ * 假冒公告叫大家「搬群」：例如「請各位成員配合移至新2群，明日統一核準，新訊息通知會在新社群公佈」。
+ * 要同時有「移到新群」和對大家喊話的字眼（請、各位、成員、配合…）。
+ * 目的地必須是「新群／新2群／2群／新社群」，「資金轉到AI族群」「轉到新族群」不算。
+ */
+const MOVE_GROUP =
+  /(移至|移到|移往|移步|搬到|搬至|搬去|轉到|转到|轉至|转至|轉移到|转移到|轉移至|转移至|遷至|迁至|遷到|迁到|遷移到|迁移到|遷移至|迁移至|換到|换到)(我們|我们|的)?(新(的)?[0-9一二三四五]?|第?[0-9二三四五]|備用|备用)(號|号)?(群|社群|社区|聊天室)/;
+const ANNOUNCE = /請|请|各位|大家|成員|成员|群友|配合|統一|统一|通知|公告/;
+/** 發問或提醒別人小心的說法，不是在叫人搬群 */
+const ASK_OR_WARN = /嗎|吗|為什麼|为什么|是不是|要不要|(是|都是|像|疑似)(詐騙|诈骗|騙|骗|假)|小心|別(理|信|加|去|相信)|别(理|信|加|去|相信)|不要(理|信|加|去|相信|移|搬|轉)/;
+
 /** 純文字引導加入別的群，命中就回傳命中的片段 */
 function judgeJoinOtherGroup(compact: string): string | null {
   const urge = compact.match(URGE_APPLY);
@@ -178,6 +189,8 @@ function judgeJoinOtherGroup(compact: string): string | null {
   const target = compact.match(NOT_JOINED) ?? compact.match(OTHER_GROUP);
   const ask = compact.match(URGE_JOIN) ?? compact.match(APPLY_JOIN);
   if (target && ask) return `${target[0]}…${ask[0]}`;
+  const move = compact.match(MOVE_GROUP);
+  if (move && ANNOUNCE.test(compact) && !ASK_OR_WARN.test(compact)) return move[0];
   return null;
 }
 
